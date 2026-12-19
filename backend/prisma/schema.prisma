@@ -14,22 +14,110 @@ enum ApplicationStatus {
 }
 
 model Application {
-  id             String            @id @default(uuid())
-  applicationNo  String            @unique
-  fullName       String
-  email          String
-  dateOfBirth    DateTime          @db.Date
-  districtPref1  String
-  districtPref2  String
-  districtPref3  String
-  needsGroundFloor Boolean         @default(false)
-  needsScribe    Boolean           @default(false)
-  feeWaived      Boolean           @default(false)
-  photoKey       String?
-  status         ApplicationStatus @default(PENDING_PAYMENT)
-  createdAt      DateTime          @default(now())
-  updatedAt      DateTime          @updatedAt
+  id               String            @id @default(uuid())
+  applicationNo    String            @unique
+  fullName         String
+  email            String
+  dateOfBirth      DateTime          @db.Date
+  districtPref1    String
+  districtPref2    String
+  districtPref3    String
+  needsGroundFloor Boolean           @default(false)
+  needsScribe      Boolean           @default(false)
+  feeWaived        Boolean           @default(false)
+  photoKey         String?
+  status           ApplicationStatus @default(PENDING_PAYMENT)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  seatAllocation   SeatAllocation?
 
   @@index([status, createdAt])
   @@map("applications")
+}
+
+model ExamCentre {
+  id         String  @id @default(uuid())
+  centreCode String  @unique
+  centreName String
+  district   String
+  address    String
+  isActive   Boolean @default(true)
+
+  capacities CentreCapacity[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([district, isActive])
+  @@map("exam_centres")
+}
+
+model ExamShift {
+  id        String   @id @default(uuid())
+  shiftCode String   @unique
+  shiftName String
+  startTime DateTime
+  endTime   DateTime
+  isActive  Boolean  @default(true)
+
+  capacities CentreCapacity[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([startTime, isActive])
+  @@map("exam_shifts")
+}
+
+model CentreCapacity {
+  id       String @id @default(uuid())
+  centreId String
+  shiftId  String
+
+  centre ExamCentre @relation(fields: [centreId], references: [id])
+  shift  ExamShift  @relation(fields: [shiftId], references: [id])
+
+  seats ExamSeat[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([centreId, shiftId])
+  @@index([shiftId])
+  @@map("centre_capacities")
+}
+
+model ExamSeat {
+  id             String  @id @default(uuid())
+  capacityId     String
+  seatNumber     String
+  isGroundFloor  Boolean @default(false)
+  supportsScribe Boolean @default(false)
+  isActive       Boolean @default(true)
+
+  capacity CentreCapacity @relation(fields: [capacityId], references: [id])
+
+  allocation SeatAllocation?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([capacityId, seatNumber])
+  @@index([capacityId, isActive, isGroundFloor, supportsScribe])
+  @@map("exam_seats")
+}
+
+model SeatAllocation {
+  id             String   @id @default(uuid())
+  applicationId  String   @unique
+  seatId         String   @unique
+  preferenceRank Int
+  allocatedAt    DateTime @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id])
+
+  seat ExamSeat @relation(fields: [seatId], references: [id])
+
+  @@index([allocatedAt])
+  @@map("seat_allocations")
 }
