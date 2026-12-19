@@ -1,0 +1,35 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ApplicationStatus {
+  PENDING_PAYMENT
+  CONFIRMED
+  CANCELLED
+}
+
+model Application {
+  id             String            @id @default(uuid())
+  applicationNo  String            @unique
+  fullName       String
+  email          String
+  dateOfBirth    DateTime          @db.Date
+  districtPref1  String
+  districtPref2  String
+  districtPref3  String
+  needsGroundFloor Boolean         @default(false)
+  needsScribe    Boolean           @default(false)
+  feeWaived      Boolean           @default(false)
+  photoKey       String?
+  status         ApplicationStatus @default(PENDING_PAYMENT)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  @@index([status, createdAt])
+  @@map("applications")
+}
