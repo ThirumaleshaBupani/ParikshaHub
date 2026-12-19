@@ -118,6 +118,37 @@ model SeatAllocation {
 
   seat ExamSeat @relation(fields: [seatId], references: [id])
 
+  admitCard AdmitCard?
+
   @@index([allocatedAt])
   @@map("seat_allocations")
+}
+
+enum AdmitCardStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+model AdmitCard {
+  id           String          @id @default(uuid())
+  allocationId String          @unique
+  admitCardNo  String          @unique
+  status       AdmitCardStatus @default(PENDING)
+  objectKey    String          @unique
+  checksum     String?
+  attempts     Int             @default(0)
+  lastError    String?
+  lockedAt     DateTime?
+  lockToken    String?
+  generatedAt  DateTime?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  allocation SeatAllocation @relation(fields: [allocationId], references: [id])
+
+  @@index([status, createdAt])
+  @@index([status, lockedAt])
+  @@map("admit_cards")
 }
