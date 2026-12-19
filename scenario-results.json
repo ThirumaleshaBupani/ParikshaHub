@@ -1,0 +1,32 @@
+{
+  "timestamp": "2026-12-19T18:42:09.890Z",
+  "tag": "ph_test_5d6c8af0f4074dbc8e8b04a5167bb2aa",
+  "passed": 5,
+  "rows": [
+    {
+      "name": "01 Payment",
+      "result": "PASS",
+      "ms": 6942
+    },
+    {
+      "name": "02 Concurrent seat allocation",
+      "result": "PASS",
+      "ms": 4696
+    },
+    {
+      "name": "04 Worker crash and restart",
+      "result": "PASS",
+      "ms": 75453
+    },
+    {
+      "name": "07 Resumable uploads",
+      "result": "PASS",
+      "ms": 4445
+    },
+    {
+      "name": "10 Answer key revision",
+      "result": "PASS",
+      "ms": 2754
+    }
+  ]
+}

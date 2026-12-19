@@ -1,0 +1,8 @@
+{
+  "name": "parikshahub-scenarios",
+  "private": true,
+  "scripts": {
+    "scenarios": "node scenario-runner/run.mjs",
+    "scenarios:check": "node scenario-runner/run.mjs --check"
+  }
+}
