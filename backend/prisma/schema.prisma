@@ -31,6 +31,8 @@ model Application {
   updatedAt          DateTime            @updatedAt
   seatAllocation     SeatAllocation?
   answerSheetUploads AnswerSheetUpload[]
+  examResponses      ExamResponse[]
+  scoreHistory       ExamScore[]
 
   @@index([status, createdAt])
   @@map("applications")
@@ -202,4 +204,81 @@ model UploadChunk {
 
   @@unique([uploadId, chunkNumber])
   @@map("upload_chunks")
+}
+
+model Examination {
+  id       String @id @default(uuid())
+  examCode String @unique
+  examName String
+
+  totalQuestions Int
+
+  marksPerCorrect Decimal @default(1) @db.Decimal(10, 2)
+  negativeMarks   Decimal @default(0) @db.Decimal(10, 2)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  answerKeys AnswerKey[]
+  responses  ExamResponse[]
+
+  @@map("examinations")
+}
+
+model AnswerKey {
+  id           String  @id @default(uuid())
+  examId       String
+  version      Int
+  answers      Json
+  changeReason String?
+
+  createdAt DateTime @default(now())
+
+  examination Examination @relation(fields: [examId], references: [id])
+
+  scores ExamScore[]
+
+  @@unique([examId, version])
+  @@map("answer_keys")
+}
+
+model ExamResponse {
+  id            String @id @default(uuid())
+  examId        String
+  applicationId String
+  answers       Json
+
+  submittedAt DateTime @default(now())
+
+  examination Examination @relation(fields: [examId], references: [id])
+
+  application Application @relation(fields: [applicationId], references: [id])
+
+  @@unique([examId, applicationId])
+  @@index([applicationId])
+  @@map("exam_responses")
+}
+
+model ExamScore {
+  id            String @id @default(uuid())
+  applicationId String
+  answerKeyId   String
+
+  correctAnswers   Int
+  incorrectAnswers Int
+  unanswered       Int
+
+  score           Decimal  @db.Decimal(10, 2)
+  previousScore   Decimal? @db.Decimal(10, 2)
+  scoreDifference Decimal  @default(0) @db.Decimal(10, 2)
+
+  calculatedAt DateTime @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id])
+
+  answerKey AnswerKey @relation(fields: [answerKeyId], references: [id])
+
+  @@unique([applicationId, answerKeyId])
+  @@index([answerKeyId])
+  @@map("exam_scores")
 }
