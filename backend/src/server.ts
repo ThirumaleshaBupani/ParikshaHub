@@ -4,6 +4,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import applicationRoutes from "./routes/application.routes";
 import allocationRoutes from "./routes/allocation.routes";
+import answerSheetRoutes from "./routes/answerSheet.routes";
 
 dotenv.config({
   path: path.resolve(__dirname, "../../.env")
@@ -48,6 +49,7 @@ app.get("/health", (req: Request, res: Response) => {
 
 app.use("/api/applications", applicationRoutes);
 app.use("/api/allocations", allocationRoutes);
+app.use("/api/uploads", answerSheetRoutes);
 
 // Start server
 app.listen(PORT, () => {

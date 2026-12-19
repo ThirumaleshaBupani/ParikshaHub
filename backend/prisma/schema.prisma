@@ -14,22 +14,23 @@ enum ApplicationStatus {
 }
 
 model Application {
-  id               String            @id @default(uuid())
-  applicationNo    String            @unique
-  fullName         String
-  email            String
-  dateOfBirth      DateTime          @db.Date
-  districtPref1    String
-  districtPref2    String
-  districtPref3    String
-  needsGroundFloor Boolean           @default(false)
-  needsScribe      Boolean           @default(false)
-  feeWaived        Boolean           @default(false)
-  photoKey         String?
-  status           ApplicationStatus @default(PENDING_PAYMENT)
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
-  seatAllocation   SeatAllocation?
+  id                 String              @id @default(uuid())
+  applicationNo      String              @unique
+  fullName           String
+  email              String
+  dateOfBirth        DateTime            @db.Date
+  districtPref1      String
+  districtPref2      String
+  districtPref3      String
+  needsGroundFloor   Boolean             @default(false)
+  needsScribe        Boolean             @default(false)
+  feeWaived          Boolean             @default(false)
+  photoKey           String?
+  status             ApplicationStatus   @default(PENDING_PAYMENT)
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  seatAllocation     SeatAllocation?
+  answerSheetUploads AnswerSheetUpload[]
 
   @@index([status, createdAt])
   @@map("applications")
@@ -151,4 +152,54 @@ model AdmitCard {
   @@index([status, createdAt])
   @@index([status, lockedAt])
   @@map("admit_cards")
+}
+
+enum UploadStatus {
+  INITIATED
+  UPLOADING
+  MERGING
+  COMPLETED
+  FAILED
+}
+
+model AnswerSheetUpload {
+  id             String       @id @default(uuid())
+  applicationId  String
+  fileName       String
+  fileSize       BigInt
+  fileChecksum   String
+  chunkSize      Int
+  totalChunks    Int
+  status         UploadStatus @default(INITIATED)
+  finalObjectKey String?      @unique
+  lastError      String?
+  lockToken      String?
+  lockedAt       DateTime?
+  completedAt    DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  application Application @relation(fields: [applicationId], references: [id])
+
+  chunks UploadChunk[]
+
+  @@unique([applicationId, fileChecksum])
+  @@index([status, updatedAt])
+  @@index([status, lockedAt])
+  @@map("answer_sheet_uploads")
+}
+
+model UploadChunk {
+  id          String   @id @default(uuid())
+  uploadId    String
+  chunkNumber Int
+  chunkSize   Int
+  checksum    String
+  objectKey   String   @unique
+  uploadedAt  DateTime @default(now())
+
+  upload AnswerSheetUpload @relation(fields: [uploadId], references: [id])
+
+  @@unique([uploadId, chunkNumber])
+  @@map("upload_chunks")
 }
