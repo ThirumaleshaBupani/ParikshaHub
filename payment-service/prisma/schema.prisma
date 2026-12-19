@@ -1,0 +1,64 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("PAYMENT_DATABASE_URL")
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  REFUNDED
+}
+
+model Payment {
+  id             String        @id @default(uuid())
+  applicationNo  String        @unique
+  idempotencyKey String        @unique
+  amount         Int           @default(50000)
+  currency       String        @default("INR")
+  status         PaymentStatus @default(PENDING)
+  gatewayTxnId   String?       @unique
+  requestId      String
+  paidAt         DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  callbacks PaymentCallback[]
+
+  @@index([status])
+  @@map("payments")
+}
+
+model PaymentCallback {
+  id             String   @id @default(uuid())
+  gatewayEventId String   @unique
+  paymentId      String
+  gatewayTxnId   String
+  status         String
+  receivedAt     DateTime @default(now())
+
+  payment Payment @relation(fields: [paymentId], references: [id])
+
+  @@index([paymentId])
+  @@map("payment_callbacks")
+}
+
+model OutboxEvent {
+  id          String    @id @default(uuid())
+  eventType   String
+  aggregateId String
+  dedupeKey   String    @unique
+  version     Int       @default(1)
+  payload     Json
+  requestId   String
+  publishedAt DateTime?
+  attempts    Int       @default(0)
+  createdAt   DateTime  @default(now())
+
+  @@index([publishedAt, createdAt])
+  @@map("outbox_events")
+}
