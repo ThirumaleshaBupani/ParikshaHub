@@ -1,0 +1,1445 @@
+openapi: 3.0.3
+info:
+  title: ParikshaHub local APIs
+  version: 1.0.0
+  description: The three services share GET /health. Other operations specify their
+    own server. Simulator diagnostics are local only. No department HTTP interface
+    or public scoring API is implemented.
+servers:
+- url: http://127.0.0.1:5000
+  description: Application API
+- url: http://127.0.0.1:5001
+  description: Payment service
+- url: http://127.0.0.1:5002
+  description: Gateway simulator
+paths:
+  /health:
+    get:
+      operationId: health
+      summary: Check each process. Gateway omits requestId. Only backend returns timestamp.
+      tags:
+      - Health
+      servers:
+      - url: http://127.0.0.1:5000
+        description: Application API
+      - url: http://127.0.0.1:5001
+        description: Payment service
+      - url: http://127.0.0.1:5002
+        description: Gateway simulator
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+  /:
+    get:
+      operationId: welcome
+      summary: Get welcome message
+      tags:
+      - Application API
+      servers:
+      - url: http://127.0.0.1:5000
+        description: Application API
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                required:
+                - success
+                - message
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+                format: uuid
+  /api/applications/register:
+    post:
+      operationId: register
+      summary: Register with three distinct districts and a past birth date
+      tags:
+      - Application API
+      servers:
+      - url: http://127.0.0.1:5000
+        description: Application API
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  applicationNo:
+                    type: string
+                  status:
+                    type: string
+                  requestId:
+                    type: string
+                    format: uuid
+                required:
+                - success
+                - message
+                - applicationNo
+                - status
+                - requestId
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+                format: uuid
+        '400':
+          description: Invalid input or invalid state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server or persistence error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Register'
+  /api/allocations/summary:
+    get:
+      operationId: summary
+      summary: Count eligible applications and available seats
+      tags:
+      - Application API
+      servers:
+      - url: http://127.0.0.1:5000
+        description: Application API
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  requestId:
+                    type: string
+                    format: uuid
+                  data:
+                    $ref: '#/components/schemas/Summary'
+                required:
+                - success
+                - requestId
+                - data
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+                format: uuid
+        '401':
+          description: Missing or incorrect admin key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server or persistence error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Admin key not configured
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - AdminKey: []
+  /api/allocations/run:
+    post:
+      operationId: allocate
+      summary: Allocate all eligible applications in a serializable transaction
+      tags:
+      - Application API
+      servers:
+      - url: http://127.0.0.1:5000
+        description: Application API
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  requestId:
+                    type: string
+                    format: uuid
+                  data:
+                    type: object
+                    properties:
+                      totalCandidates:
+                        type: integer
+                      totalAllocated:
+                        type: integer
+                      totalUnallocated:
+                        type: integer
+                      savedCount:
+                        type: integer
+                      allocations:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Assignment'
+                      unallocated:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            applicationId:
+                              type: string
+                              format: uuid
+                            applicationNo:
+                              type: string
+                            reason:
+                              type: string
+                          required:
+                          - applicationId
+                          - applicationNo
+                          - reason
+                    required:
+                    - totalCandidates
+                    - totalAllocated
+                    - totalUnallocated
+                    - savedCount
+                    - allocations
+                    - unallocated
+                required:
+                - success
+                - requestId
+                - data
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+                format: uuid
+        '401':
+          description: Missing or incorrect admin key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server or persistence error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Admin key not configured
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - AdminKey: []
+  /api/allocations:
+    get:
+      operationId: listAllocations
+      summary: List newest allocations first
+      tags:
+      - Application API
+      servers:
+      - url: http://127.0.0.1:5000
+        description: Application API
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  requestId:
+                    type: string
+                    format: uuid
+                  total:
+                    type: integer
+                  page:
+                    type: integer
+                  limit:
+                    type: integer
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Allocation'
+                required:
+                - success
+                - requestId
+                - total
+                - page
+                - limit
+                - data
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+                format: uuid
+        '400':
+          description: Invalid input or invalid state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or incorrect admin key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server or persistence error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Admin key not configured
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      security:
+      - AdminKey: []
+  /api/allocations/{applicationId}:
+    get:
+      operationId: getAllocation
+      summary: Look up by internal application UUID, not the PH number
+      tags:
+      - Application API
+      servers:
+      - url: http://127.0.0.1:5000
+        description: Application API
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  requestId:
+                    type: string
+                    format: uuid
+                  data:
+                    $ref: '#/components/schemas/Allocation'
+                required:
+                - success
+                - requestId
+                - data
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+                format: uuid
+        '400':
+          description: Invalid input or invalid state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or incorrect admin key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Record missing
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server or persistence error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Admin key not configured
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - in: path
+        name: applicationId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - AdminKey: []
+  /api/uploads/init:
+    post:
+      operationId: initUpload
+      summary: Start or resume a confirmed application PDF by SHA-256
+      tags:
+      - Application API
+      servers:
+      - url: http://127.0.0.1:5000
+        description: Application API
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  requestId:
+                    type: string
+                    format: uuid
+                  data:
+                    $ref: '#/components/schemas/Progress'
+                required:
+                - success
+                - requestId
+                - data
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+                format: uuid
+        '400':
+          description: Invalid input or invalid state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or incorrect admin key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Record missing
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server or persistence error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Admin key not configured
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                applicationId:
+                  type: string
+                  format: uuid
+                fileName:
+                  type: string
+                  maxLength: 255
+                  pattern: \.[pP][dD][fF]$
+                fileSize:
+                  type: integer
+                  minimum: 1
+                  maximum: 20971520
+                fileChecksum:
+                  type: string
+                  pattern: ^[0-9a-fA-F]{64}$
+              required:
+              - applicationId
+              - fileName
+              - fileSize
+              - fileChecksum
+      security:
+      - AdminKey: []
+  /api/uploads/{uploadId}/chunks/{chunkNumber}:
+    put:
+      operationId: putChunk
+      summary: Store a 1-based chunk. Send exactly 1 MiB except for the last chunk.
+      tags:
+      - Application API
+      servers:
+      - url: http://127.0.0.1:5000
+        description: Application API
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  requestId:
+                    type: string
+                    format: uuid
+                  data:
+                    type: object
+                    properties:
+                      duplicate:
+                        type: boolean
+                      chunkNumber:
+                        type: integer
+                      message:
+                        type: string
+                    required:
+                    - duplicate
+                    - chunkNumber
+                    - message
+                required:
+                - success
+                - requestId
+                - data
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+                format: uuid
+        '400':
+          description: Invalid input or invalid state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or incorrect admin key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Record missing
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Raw body exceeds 1 MiB
+        '500':
+          description: Server or persistence error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Admin key not configured
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      description: Checksum is the SHA-256 hex digest of these bytes. An identical
+        retry returns duplicate=true.
+      parameters:
+      - in: path
+        name: uploadId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: chunkNumber
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      - in: header
+        name: x-chunk-checksum
+        required: true
+        schema:
+          type: string
+          pattern: ^[0-9a-fA-F]{64}$
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      security:
+      - AdminKey: []
+  /api/uploads/{uploadId}/status:
+    get:
+      operationId: uploadStatus
+      summary: List uploaded and missing chunks
+      tags:
+      - Application API
+      servers:
+      - url: http://127.0.0.1:5000
+        description: Application API
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  requestId:
+                    type: string
+                    format: uuid
+                  data:
+                    $ref: '#/components/schemas/Progress'
+                required:
+                - success
+                - requestId
+                - data
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+                format: uuid
+        '400':
+          description: Invalid input or invalid state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or incorrect admin key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Record missing
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server or persistence error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Admin key not configured
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - in: path
+        name: uploadId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - AdminKey: []
+  /api/uploads/{uploadId}/complete:
+    post:
+      operationId: completeUpload
+      summary: Merge, verify and store the PDF
+      tags:
+      - Application API
+      servers:
+      - url: http://127.0.0.1:5000
+        description: Application API
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  requestId:
+                    type: string
+                    format: uuid
+                  data:
+                    type: object
+                    properties:
+                      success:
+                        type: boolean
+                      duplicate:
+                        type: boolean
+                      message:
+                        type: string
+                      uploadId:
+                        type: string
+                        format: uuid
+                      objectKey:
+                        type: string
+                      checksum:
+                        type: string
+                        pattern: ^[0-9a-fA-F]{64}$
+                      fileSize:
+                        type: integer
+                    required:
+                    - success
+                    - duplicate
+                    - message
+                    - objectKey
+                required:
+                - success
+                - requestId
+                - data
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+                format: uuid
+        '400':
+          description: Invalid input or invalid state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or incorrect admin key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Record missing
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server or persistence error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Admin key not configured
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - in: path
+        name: uploadId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - AdminKey: []
+  /api/payments/initiate:
+    post:
+      operationId: initiate
+      summary: Create or reuse the application fee payment
+      tags:
+      - Payment service
+      servers:
+      - url: http://127.0.0.1:5001
+        description: Payment service
+      responses:
+        '200':
+          description: Existing record reused
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+                format: uuid
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+                format: uuid
+        '400':
+          description: Invalid input or invalid state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server or persistence error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      description: Invoke the simulator separately. Construct its idempotency key
+        as EXAM-FEE- followed by the returned applicationNo.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                applicationNo:
+                  type: string
+                  pattern: ^[Pp][Hh]-[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$
+              required:
+              - applicationNo
+              additionalProperties: false
+  /api/payments/callback:
+    post:
+      operationId: callback
+      summary: Verify with gateway and process or acknowledge a duplicate
+      tags:
+      - Payment service
+      servers:
+      - url: http://127.0.0.1:5001
+        description: Payment service
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  paymentId:
+                    type: string
+                    format: uuid
+                  transactionId:
+                    type: string
+                  status:
+                    type: string
+                required:
+                - success
+                - message
+                - paymentId
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+                format: uuid
+        '400':
+          description: Invalid input or invalid state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Record missing
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflicting transaction or reconciliation required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server or persistence error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Gateway verification unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Callback'
+  /charge:
+    post:
+      operationId: charge
+      summary: Simulate a charge in paise
+      tags:
+      - Gateway simulator
+      servers:
+      - url: http://127.0.0.1:5002
+        description: Gateway simulator
+      responses:
+        '200':
+          description: Existing record reused
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  transaction:
+                    $ref: '#/components/schemas/Transaction'
+                required:
+                - message
+                - transaction
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  transaction:
+                    $ref: '#/components/schemas/Transaction'
+                required:
+                - message
+                - transaction
+        '400':
+          description: Invalid input or invalid state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflicting transaction or reconciliation required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '504':
+          description: Simulated timeout after recording transaction
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                paymentId:
+                  type: string
+                  format: uuid
+                idempotencyKey:
+                  type: string
+                  minLength: 1
+                amount:
+                  type: integer
+                  enum:
+                  - 50000
+                simulateTimeout:
+                  type: boolean
+                  default: false
+              required:
+              - paymentId
+              - idempotencyKey
+              - amount
+  /status/{paymentId}:
+    get:
+      operationId: transactionStatus
+      summary: Get the simulated transaction
+      tags:
+      - Gateway simulator
+      servers:
+      - url: http://127.0.0.1:5002
+        description: Gateway simulator
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transaction'
+        '404':
+          description: Record missing
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - in: path
+        name: paymentId
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /callbacks:
+    get:
+      operationId: callbacks
+      summary: List scheduled deliveries in time order
+      tags:
+      - Gateway simulator
+      servers:
+      - url: http://127.0.0.1:5002
+        description: Gateway simulator
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  totalCallbacks:
+                    type: integer
+                  callbacks:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Delivery'
+                required:
+                - totalCallbacks
+                - callbacks
+  /transactions:
+    get:
+      operationId: transactions
+      summary: List simulator transactions
+      tags:
+      - Gateway simulator
+      servers:
+      - url: http://127.0.0.1:5002
+        description: Gateway simulator
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  totalTransactions:
+                    type: integer
+                  transactions:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Transaction'
+                required:
+                - totalTransactions
+                - transactions
+components:
+  schemas:
+    Error:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        requestId:
+          type: string
+          format: uuid
+        errors:
+          type: array
+          items:
+            type: object
+    Health:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - UP
+        service:
+          type: string
+        requestId:
+          type: string
+          format: uuid
+        timestamp:
+          type: string
+          format: date-time
+      required:
+      - status
+      - service
+    Register:
+      type: object
+      properties:
+        fullName:
+          type: string
+          minLength: 3
+          maxLength: 100
+        email:
+          type: string
+          format: email
+        dateOfBirth:
+          type: string
+          format: date
+        districtPref1:
+          type: string
+          minLength: 1
+        districtPref2:
+          type: string
+          minLength: 1
+        districtPref3:
+          type: string
+          minLength: 1
+        needsGroundFloor:
+          type: boolean
+          default: false
+        needsScribe:
+          type: boolean
+          default: false
+      required:
+      - fullName
+      - email
+      - dateOfBirth
+      - districtPref1
+      - districtPref2
+      - districtPref3
+      additionalProperties: false
+    Summary:
+      type: object
+      properties:
+        eligibleCandidates:
+          type: integer
+        availableSeats:
+          type: integer
+        groundFloorSeats:
+          type: integer
+        scribeSeats:
+          type: integer
+        groundFloorCandidates:
+          type: integer
+        scribeCandidates:
+          type: integer
+      required:
+      - eligibleCandidates
+      - availableSeats
+      - groundFloorSeats
+      - scribeSeats
+      - groundFloorCandidates
+      - scribeCandidates
+    Assignment:
+      type: object
+      properties:
+        applicationId:
+          type: string
+          format: uuid
+        applicationNo:
+          type: string
+        seatId:
+          type: string
+          format: uuid
+        seatNumber:
+          type: string
+        centreCode:
+          type: string
+        district:
+          type: string
+        shift:
+          type: string
+        preferenceRank:
+          type: integer
+      required:
+      - applicationId
+      - applicationNo
+      - seatId
+      - seatNumber
+      - centreCode
+      - district
+      - shift
+      - preferenceRank
+    Allocation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        applicationId:
+          type: string
+          format: uuid
+        seatId:
+          type: string
+          format: uuid
+        preferenceRank:
+          type: integer
+        allocatedAt:
+          type: string
+          format: date-time
+        application:
+          type: object
+          properties:
+            applicationNo:
+              type: string
+            fullName:
+              type: string
+          required:
+          - applicationNo
+          - fullName
+        seat:
+          type: object
+          properties:
+            seatNumber:
+              type: string
+            isGroundFloor:
+              type: boolean
+            supportsScribe:
+              type: boolean
+            capacity:
+              type: object
+              properties:
+                centre:
+                  type: object
+                  properties:
+                    centreCode:
+                      type: string
+                    centreName:
+                      type: string
+                    district:
+                      type: string
+                    address:
+                      type: string
+                  required:
+                  - centreCode
+                  - centreName
+                  - district
+                  - address
+                shift:
+                  type: object
+                  properties:
+                    shiftName:
+                      type: string
+                    startTime:
+                      type: string
+                      format: date-time
+                    endTime:
+                      type: string
+                      format: date-time
+                  required:
+                  - shiftName
+                  - startTime
+                  - endTime
+              required:
+              - centre
+              - shift
+          required:
+          - seatNumber
+          - isGroundFloor
+          - supportsScribe
+          - capacity
+      required:
+      - id
+      - applicationId
+      - seatId
+      - preferenceRank
+      - allocatedAt
+      - application
+      - seat
+    Progress:
+      type: object
+      properties:
+        uploadId:
+          type: string
+          format: uuid
+        applicationId:
+          type: string
+          format: uuid
+        fileName:
+          type: string
+        fileSize:
+          type: integer
+        chunkSize:
+          type: integer
+        totalChunks:
+          type: integer
+        uploadedCount:
+          type: integer
+        uploadedChunks:
+          type: array
+          items:
+            type: integer
+        missingChunks:
+          type: array
+          items:
+            type: integer
+        progress:
+          type: integer
+          minimum: 0
+          maximum: 100
+        status:
+          type: string
+        finalObjectKey:
+          type: string
+          nullable: true
+      required:
+      - uploadId
+      - applicationId
+      - fileName
+      - fileSize
+      - chunkSize
+      - totalChunks
+      - uploadedCount
+      - uploadedChunks
+      - missingChunks
+      - progress
+      - status
+      - finalObjectKey
+    Payment:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        paymentId:
+          type: string
+          format: uuid
+        applicationNo:
+          type: string
+        amount:
+          type: number
+          description: INR in rupees, 500 for this fee
+        currency:
+          type: string
+        status:
+          type: string
+        requestId:
+          type: string
+          format: uuid
+      required:
+      - success
+      - message
+      - paymentId
+      - applicationNo
+      - amount
+      - currency
+      - status
+      - requestId
+    Transaction:
+      type: object
+      properties:
+        idempotencyKey:
+          type: string
+        paymentId:
+          type: string
+          format: uuid
+        transactionId:
+          type: string
+        amount:
+          type: integer
+          enum:
+          - 50000
+          description: Paise
+        status:
+          type: string
+      required:
+      - idempotencyKey
+      - paymentId
+      - transactionId
+      - amount
+      - status
+    Callback:
+      type: object
+      properties:
+        paymentId:
+          type: string
+          format: uuid
+        transactionId:
+          type: string
+          minLength: 1
+        gatewayEventId:
+          type: string
+          minLength: 1
+        status:
+          type: string
+          enum:
+          - SUCCESS
+      required:
+      - paymentId
+      - transactionId
+      - gatewayEventId
+      - status
+    Delivery:
+      type: object
+      properties:
+        id:
+          type: string
+        paymentId:
+          type: string
+          format: uuid
+        transactionId:
+          type: string
+        gatewayEventId:
+          type: string
+        deliverAt:
+          type: integer
+          format: int64
+          description: Unix milliseconds
+        attempts:
+          type: integer
+        delivered:
+          type: integer
+          enum:
+          - 0
+          - 1
+      required:
+      - id
+      - paymentId
+      - transactionId
+      - gatewayEventId
+      - deliverAt
+      - attempts
+      - delivered
+  securitySchemes:
+    AdminKey:
+      type: apiKey
+      name: x-admin-key
+      in: header
