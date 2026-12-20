@@ -1,4 +1,26 @@
+x-backend-env: &backend-env
+  DATABASE_URL: "postgresql://pariksha:${POSTGRES_PASSWORD}@postgres:5432/parikshahub"
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  MINIO_ENDPOINT: rustfs
+  MINIO_PORT: "9000"
+  MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+  MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+  ALLOCATION_ADMIN_KEY: ${ALLOCATION_ADMIN_KEY}
+  PORT: "5000"
+  BIND_HOST: "0.0.0.0"
+
+x-payment-env: &payment-env
+  PAYMENT_DATABASE_URL: "postgresql://pariksha:${POSTGRES_PASSWORD}@postgres:5432/parikshahub_payments"
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  PAYMENT_PORT: "5001"
+  BIND_HOST: "0.0.0.0"
+  GATEWAY_URL: "http://payment-gateway:5002"
+
 services:
+
+  # 1. PostgreSQL Database
   postgres:
     image: postgres:16-alpine
     environment:
@@ -15,6 +37,7 @@ services:
       timeout: 5s
       retries: 10
 
+  # 2. Redis
   redis:
     image: redis:7-alpine
     command: redis-server --appendonly yes --maxmemory-policy noeviction
@@ -28,6 +51,7 @@ services:
       timeout: 5s
       retries: 10
 
+  # 3. RustFS Object Storage
   rustfs:
     image: rustfs/rustfs:latest
     command: ["/data"]
@@ -42,7 +66,109 @@ services:
     volumes:
       - rustfs_data:/data
 
+  # 4. Backend API
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: parikshahub-backend:local
+    environment: *backend-env
+    ports:
+      - "127.0.0.1:5000:5000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rustfs:
+        condition: service_started
+    restart: unless-stopped
+
+  # 5. Payment Microservice
+  payment-service:
+    build:
+      context: ./payment-service
+      dockerfile: Dockerfile
+    image: parikshahub-payment:local
+    environment: *payment-env
+    ports:
+      - "127.0.0.1:5001:5001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # 6. Payment Gateway Simulator
+  payment-gateway:
+    build:
+      context: ./simulators/payment-gateway
+      dockerfile: Dockerfile
+    image: parikshahub-gateway:local
+    environment:
+      BIND_HOST: "0.0.0.0"
+      PAYMENT_CALLBACK_URL: "http://payment-service:5001/api/payments/callback"
+      GATEWAY_DB_PATH: "/data/gateway.db"
+    ports:
+      - "127.0.0.1:5002:5002"
+    volumes:
+      - gateway_data:/data
+    depends_on:
+      payment-service:
+        condition: service_started
+    restart: unless-stopped
+
+  # 7. Payment Consumer Worker
+  payment-consumer:
+    image: parikshahub-backend:local
+    pull_policy: never
+    command: ["node", "--import", "tsx", "src/workers/payment.consumer.ts"]
+    environment: *backend-env
+    depends_on:
+      backend:
+        condition: service_started
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # 8. Payment Outbox Worker
+  outbox-worker:
+    image: parikshahub-payment:local
+    pull_policy: never
+    command: ["node", "--import", "tsx", "src/workers/outbox.worker.ts"]
+    environment: *payment-env
+    depends_on:
+      payment-service:
+        condition: service_started
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # 9. Admit Card Generation Worker
+  admit-card-worker:
+    image: parikshahub-backend:local
+    pull_policy: never
+    command: ["node", "--import", "tsx", "src/workers/admitCard.worker.ts"]
+    environment: *backend-env
+    depends_on:
+      backend:
+        condition: service_started
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      rustfs:
+        condition: service_started
+    restart: unless-stopped
+
 volumes:
   postgres_data:
   redis_data:
   rustfs_data:
+  gateway_data:
+  

@@ -10,8 +10,9 @@ app.use(express.json());
 const PORT = 5002;
 
 // Store simulated transactions permanently
-const db = new DatabaseSync("gateway.db");
-
+const db = new DatabaseSync(
+  process.env.GATEWAY_DB_PATH || "gateway.db"
+);
 db.exec(`
   CREATE TABLE IF NOT EXISTS transactions (
     idempotencyKey TEXT PRIMARY KEY,
@@ -298,7 +299,7 @@ app.get("/transactions", (req, res) => {
   });
 });
 
-app.listen(PORT, "127.0.0.1", () => {
+app.listen(PORT, process.env.BIND_HOST || "127.0.0.1", () => {
   console.log(
     `Payment Gateway running on http://localhost:${PORT}`
   );

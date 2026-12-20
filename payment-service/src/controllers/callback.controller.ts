@@ -41,7 +41,7 @@ export const paymentCallback = async (
 
     // Verify transaction with the gateway simulator
     const gatewayResponse = await fetch(
-      `http://127.0.0.1:5002/status/${paymentId}`,
+      `${process.env.GATEWAY_URL || "http://127.0.0.1:5002"}/status/${paymentId}`,
       { signal: AbortSignal.timeout(5000) }
     );
 

@@ -36,8 +36,9 @@ app.get("/health", (req, res) => {
 
 app.use("/api/payments", paymentRoutes);
 
-app.listen(PORT, "127.0.0.1", () => {
+app.listen(PORT, process.env.BIND_HOST || "127.0.0.1", () => {
   console.log(
     `Payment service running on http://localhost:${PORT}`
   );
 });
+
