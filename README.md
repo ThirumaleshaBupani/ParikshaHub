@@ -85,7 +85,9 @@ docker compose up -d --no-deps --scale admit-card-worker=1 admit-card-worker
 
 **Deployment** — Local Docker Compose demonstration. No public deployment or role-based demo logins.
 
-**Walkthrough** — Video link pending.
+## Project Walkthrough
+
+[Watch ParikshaHub Demo Video](https://drive.google.com/file/d/1ai0UgnJ5SbGCa-0embXlprTbF6i3KvVS/view?usp=sharing)
 
 ## Review guide
 
