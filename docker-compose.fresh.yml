@@ -1,0 +1,21 @@
+services:
+  postgres:
+    ports: !reset []
+
+  redis:
+    ports: !reset []
+
+  rustfs:
+    ports: !reset []
+
+  backend:
+    ports: !override
+      - "127.0.0.1:5100:5000"
+
+  payment-service:
+    ports: !override
+      - "127.0.0.1:5101:5001"
+
+  payment-gateway:
+    ports: !override
+      - "127.0.0.1:5102:5002"

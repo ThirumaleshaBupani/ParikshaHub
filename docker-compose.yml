@@ -31,8 +31,9 @@ services:
       - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U pariksha -d parikshahub"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U pariksha -d parikshahub"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -65,6 +66,29 @@ services:
       - "127.0.0.1:9001:9001"
     volumes:
       - rustfs_data:/data
+  
+    # Backend database migrations
+  backend-migrate:
+    image: parikshahub-backend:local
+    pull_policy: never
+    environment: *backend-env
+    command: ["npx", "prisma", "migrate", "deploy"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  # Payment database migrations
+  payment-migrate:
+    image: parikshahub-payment:local
+    pull_policy: never
+    environment: *payment-env
+    command: ["npx", "prisma", "migrate", "deploy"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
 
   # 4. Backend API
   backend:
@@ -76,13 +100,14 @@ services:
     ports:
       - "127.0.0.1:5000:5000"
     depends_on:
+      backend-migrate:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
       rustfs:
         condition: service_started
-    restart: unless-stopped
 
   # 5. Payment Microservice
   payment-service:
@@ -94,11 +119,12 @@ services:
     ports:
       - "127.0.0.1:5001:5001"
     depends_on:
+      payment-migrate:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
-    restart: unless-stopped
 
   # 6. Payment Gateway Simulator
   payment-gateway:
@@ -171,4 +197,3 @@ volumes:
   redis_data:
   rustfs_data:
   gateway_data:
-  
